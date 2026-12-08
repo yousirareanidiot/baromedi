@@ -1,0 +1,213 @@
+/* =========================================================
+   바로메디 API 모듈
+   - 식약처 공공데이터 OpenAPI 호출
+   - 응답 형식 차이(대소문자, items 구조)를 흡수해 하나의 형태로 정리
+   - 실패 시 예외를 던지고, 화면 쪽에서 내장 데이터로 대체
+   ========================================================= */
+(function () {
+  const CFG = window.BM_CONFIG;
+  const KEY_STORE = 'bm_api_key';
+
+  function getKey() {
+    if (CFG.API_KEY && CFG.API_KEY.trim()) return CFG.API_KEY.trim();
+    try { return (localStorage.getItem(KEY_STORE) || '').trim(); } catch (e) { return ''; }
+  }
+  function setKey(k) {
+    try { k ? localStorage.setItem(KEY_STORE, k.trim()) : localStorage.removeItem(KEY_STORE); } catch (e) {}
+  }
+  function hasKey() { return !!getKey(); }
+
+  /* 대소문자 무관 필드 읽기: pick(obj, 'ITEM_NAME', 'itemName') */
+  function pick(obj, ...names) {
+    if (!obj) return '';
+    for (const n of names) {
+      if (obj[n] != null && obj[n] !== '') return obj[n];
+      const low = n.toLowerCase();
+      for (const k of Object.keys(obj)) {
+        if (k.toLowerCase() === low && obj[k] != null && obj[k] !== '') return obj[k];
+      }
+    }
+    return '';
+  }
+
+  /* data.go.kr 응답에서 item 배열 꺼내기 */
+  function extractItems(json) {
+    const body = json && (json.body || (json.response && json.response.body));
+    if (!body) return [];
+    let items = body.items;
+    if (!items) return [];
+    if (Array.isArray(items)) return items.map(x => x.item || x);
+    if (items.item) return Array.isArray(items.item) ? items.item : [items.item];
+    return [];
+  }
+
+  async function call(url, params = {}) {
+    const key = getKey();
+    if (!key) throw new Error('NO_KEY');
+    const q = new URLSearchParams({ type: 'json', pageNo: '1', numOfRows: '20', ...params });
+    // 인증키는 Decoding 키를 받아 직접 인코딩해서 붙인다 (이중 인코딩 방지)
+    const full = `${url}?serviceKey=${encodeURIComponent(key)}&${q.toString()}`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), CFG.TIMEOUT_MS);
+    let res, text;
+    try {
+      res = await fetch(full, { signal: ctrl.signal });
+      text = await res.text();
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_OR_CORS');
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) throw new Error('HTTP_' + res.status);
+    const t = text.trim();
+    if (t.startsWith('<')) {
+      // 인증 오류 등은 XML로 돌아온다
+      const m = t.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>/) || t.match(/<resultMsg>([^<]+)<\/resultMsg>/);
+      throw new Error(m ? m[1] : 'XML_RESPONSE');
+    }
+    let json;
+    try { json = JSON.parse(t); } catch (e) { throw new Error('PARSE_ERROR'); }
+    const header = json.header || (json.response && json.response.header);
+    if (header && header.resultCode && !['00', '0', '200'].includes(String(header.resultCode))) {
+      throw new Error(header.resultMsg || ('RESULT_' + header.resultCode));
+    }
+    return extractItems(json);
+  }
+
+  /* ---- 허가정보 문서(XML 문자열) → 읽기 쉬운 텍스트 ---- */
+  function docToText(doc) {
+    if (!doc) return '';
+    const s = String(doc);
+    if (!s.trim().startsWith('<')) return s;
+    try {
+      const xml = new DOMParser().parseFromString(s, 'text/xml');
+      const out = [];
+      xml.querySelectorAll('ARTICLE').forEach(a => {
+        const title = a.getAttribute('title');
+        if (title && title.trim()) out.push('■ ' + title.trim());
+        a.querySelectorAll('PARAGRAPH').forEach(p => {
+          const tx = p.textContent.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          if (tx) out.push(tx);
+        });
+      });
+      if (out.length) return out.join('\n');
+      return xml.documentElement.textContent.replace(/\s+/g, ' ').trim();
+    } catch (e) {
+      return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  function stripHtml(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  /* 성분 문자열에서 한글 성분명 추출: "[M040702]암로디핀베실산염|..." 등 다양한 형식 대응 */
+  function parseIngredients(str) {
+    if (!str) return [];
+    return String(str).split(/[|,;/]/)
+      .map(x => x.replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').trim())
+      .filter(Boolean)
+      .slice(0, 6);
+  }
+
+  function normType(v) {
+    const s = String(v || '');
+    if (s.includes('전문')) return '전문';
+    if (s.includes('일반')) return '일반';
+    return '';
+  }
+
+  /* ---- 검색 ---- */
+  async function searchPermit(name) {
+    const items = await call(CFG.ENDPOINTS.permitList, { item_name: name, numOfRows: '20' });
+    return items.map(it => ({
+      id: 'P' + pick(it, 'ITEM_SEQ', 'itemSeq'),
+      source: 'api',
+      itemSeq: String(pick(it, 'ITEM_SEQ', 'itemSeq')),
+      name: pick(it, 'ITEM_NAME', 'itemName'),
+      company: pick(it, 'ENTP_NAME', 'entpName'),
+      type: normType(pick(it, 'SPCLTY_PBLC', 'ETC_OTC_CODE', 'ETC_OTC_NAME')),
+      ingredients: parseIngredients(pick(it, 'ITEM_INGR_NAME', 'MAIN_ITEM_INGR', 'MAIN_INGR')),
+      image: pick(it, 'BIG_PRDT_IMG_URL', 'ITEM_IMAGE'),
+      productType: String(pick(it, 'PRDUCT_TYPE')).replace(/\[[^\]]*\]/g, '').trim()
+    })).filter(d => d.itemSeq && d.name);
+  }
+
+  async function searchEasy(name) {
+    const items = await call(CFG.ENDPOINTS.easyDrug, { itemName: name, numOfRows: '20' });
+    return items.map(it => ({
+      id: 'P' + pick(it, 'itemSeq'),
+      source: 'api',
+      api: 'easy',
+      itemSeq: String(pick(it, 'itemSeq')),
+      name: pick(it, 'itemName'),
+      company: pick(it, 'entpName'),
+      type: '일반',
+      ingredients: [],
+      image: pick(it, 'itemImage'),
+      texts: {
+        efficacy: stripHtml(pick(it, 'efcyQesitm')),
+        usage: stripHtml(pick(it, 'useMethodQesitm')),
+        warning: stripHtml(pick(it, 'atpnWarnQesitm')),
+        caution: stripHtml(pick(it, 'atpnQesitm')),
+        interaction: stripHtml(pick(it, 'intrcQesitm')),
+        sideEffect: stripHtml(pick(it, 'seQesitm')),
+        storage: stripHtml(pick(it, 'depositMethodQesitm'))
+      }
+    })).filter(d => d.itemSeq && d.name);
+  }
+
+  async function getPermitDetail(itemSeq) {
+    const items = await call(CFG.ENDPOINTS.permitDetail, { item_seq: itemSeq, numOfRows: '1' });
+    const it = items[0];
+    if (!it) return null;
+    return {
+      itemSeq: String(pick(it, 'ITEM_SEQ', 'itemSeq')),
+      name: pick(it, 'ITEM_NAME'),
+      company: pick(it, 'ENTP_NAME'),
+      type: normType(pick(it, 'ETC_OTC_CODE', 'SPCLTY_PBLC')),
+      ingredients: parseIngredients(pick(it, 'MAIN_ITEM_INGR', 'ITEM_INGR_NAME', 'MATERIAL_NAME')),
+      chart: pick(it, 'CHART'),
+      storage: pick(it, 'STORAGE_METHOD'),
+      texts: {
+        efficacy: docToText(pick(it, 'EE_DOC_DATA')),
+        usage: docToText(pick(it, 'UD_DOC_DATA')),
+        caution: docToText(pick(it, 'NB_DOC_DATA'))
+      }
+    };
+  }
+
+  /* ---- DUR ---- */
+  async function dur(kind, { itemSeq, itemName } = {}) {
+    const url = CFG.ENDPOINTS[kind];
+    const params = {};
+    if (itemSeq) params.itemSeq = itemSeq; else if (itemName) params.itemName = itemName;
+    // 병용금기는 한 제품에 수백 건이 있을 수 있어 최대 5페이지(500건)까지 이어서 조회
+    const items = [];
+    for (let page = 1; page <= 5; page++) {
+      const rows = await call(url, { ...params, numOfRows: '100', pageNo: String(page) });
+      items.push(...rows);
+      if (rows.length < 100) break;
+    }
+    return items.map(it => ({
+      itemSeq: String(pick(it, 'ITEM_SEQ')),
+      itemName: pick(it, 'ITEM_NAME'),
+      ingr: pick(it, 'INGR_KOR_NAME', 'INGR_NAME'),
+      mixItemSeq: String(pick(it, 'MIXTURE_ITEM_SEQ')),
+      mixItemName: pick(it, 'MIXTURE_ITEM_NAME'),
+      mixIngr: pick(it, 'MIXTURE_INGR_KOR_NAME'),
+      content: pick(it, 'PROHBT_CONTENT', 'REMARK'),
+      typeName: pick(it, 'TYPE_NAME', 'DUR_TYPE'),
+      ageBase: pick(it, 'AGE_BASE', 'PROHBT_AGE')
+    }));
+  }
+
+  function errorMessage(e) {
+    const m = String(e && e.message || e);
+    if (m === 'NO_KEY') return 'API 키가 설정되지 않았어요.';
+    if (m === 'TIMEOUT') return '응답 시간이 초과됐어요.';
+    if (m === 'NETWORK_OR_CORS') return '네트워크 또는 브라우저 보안(CORS) 문제로 연결하지 못했어요.';
+    if (m.includes('SERVICE_KEY_IS_NOT_REGISTERED')) return '등록되지 않은 키예요. 활용 신청 승인 후 1~2시간 뒤 다시 시도하세요.';
+    return m;
+  }
+
+  window.BM_API = { getKey, setKey, hasKey, call, searchPermit, searchEasy, getPermitDetail, dur, errorMessage, docToText, pick };
+})();
