@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>주의 음식 가이드 · 바로메디</title>
+  <meta name="theme-color" content="#1557C0">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="main">
+    <section class="page-head">
+      <div class="container">
+        <div class="breadcrumb"><a href="index.html">홈</a> › 주의 음식 가이드</div>
+        <h1>주의 음식 가이드</h1>
+        <p style="color:var(--ink-2);margin:0;font-size:1.05rem">약과 부딪히기 쉬운 대표 음식을 모았어요. 질환을 고르면 관련 음식만 볼 수 있어요.</p>
+      </div>
+    </section>
+
+    <div class="container section" style="padding-top:28px">
+      <div class="quick-chips" id="filters" style="margin:0 0 22px" role="group" aria-label="질환 필터"></div>
+      <div class="grid grid-2" id="foodGrid"></div>
+
+      <div class="card" style="margin-top:28px">
+        <h3>음식 주의, 이렇게 이해하세요</h3>
+        <div class="grid grid-3" style="margin-top:12px">
+          <div class="food-card lv-danger"><div class="f-icon">⛔</div><div><h4>피하세요</h4><p>함께 먹으면 위험이 커질 수 있어요.</p></div></div>
+          <div class="food-card lv-warn"><div class="f-icon">⚠️</div><div><h4>주의</h4><p>양·시간 간격을 조절하면 괜찮은 경우가 많아요.</p></div></div>
+          <div class="food-card lv-tip"><div class="f-icon">💡</div><div><h4>권장</h4><p>약 효과를 돕는 생활 습관이에요.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/data/foods.js"></script>
+  <script src="js/data/drugs.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+  (function () {
+    BM.renderLayout('food');
+    const esc = BM.esc;
+    const cats = ['전체', ...new Set(BM_DRUGS.map(d => d.category))];
+    let current = BM.param('cat') || '전체';
+    const filters = document.getElementById('filters');
+    const grid = document.getElementById('foodGrid');
+
+    function paintFilters() {
+      filters.innerHTML = cats.map(c => `<button type="button" class="chip ${c === current ? 'active' : ''}" aria-pressed="${c === current}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+      filters.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { current = b.dataset.cat; paintFilters(); paint(); }));
+    }
+
+    function paint() {
+      const drugs = current === '전체' ? BM_DRUGS : BM_DRUGS.filter(d => d.category === current);
+      const order = { danger: 0, warn: 1, tip: 2 };
+      const entries = Object.entries(BM_FOODS)
+        .map(([k, f]) => ({ k, f, drugs: drugs.filter(d => d.foods.includes(k)) }))
+        .filter(e => e.drugs.length)
+        .sort((a, b) => order[a.f.level] - order[b.f.level] || b.drugs.length - a.drugs.length);
+      if (!entries.length) {
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="big">✅</div><p>이 질환의 대표 약은 특별히 알려진 음식 주의사항이 없어요.</p></div>';
+        return;
+      }
+      grid.innerHTML = entries.map(({ f, drugs }) => `
+        <article class="card food-guide-card fade-in">
+          <div class="fg-head">
+            <div class="fg-icon">${f.icon}</div>
+            <div><h3 style="margin:0">${esc(f.name)}</h3>
+            ${f.level === 'danger' ? '<span class="badge badge-danger">피하세요</span>' : f.level === 'warn' ? '<span class="badge badge-warn">주의</span>' : '<span class="badge badge-ok">권장</span>'}</div>
+          </div>
+          <p style="margin:0">${esc(f.summary)}</p>
+          <div class="f-tip" style="color:var(--ink-2)">👉 ${esc(f.tip)}</div>
+          <div style="font-size:.88rem;color:var(--muted)">예: ${esc(f.examples.join(', '))}</div>
+          <div class="fg-drugs"><span style="font-size:.85rem;color:var(--muted);margin-right:4px">관련 약</span>
+            ${drugs.map(d => `<a class="tag-link" href="drug.html?id=${d.id}">${esc(d.name)}</a>`).join('')}</div>
+        </article>`).join('');
+    }
+
+    paintFilters();
+    paint();
+  })();
+  </script>
+</body>
+</html>
