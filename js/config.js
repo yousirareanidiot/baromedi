@@ -10,7 +10,7 @@
 window.BM_CONFIG = {
   API_KEY: 'cabb5e227fbe2ba661294de73f0a47538bf08c9d5046326331c26f2835e8a486', // 공공데이터포털 일반 인증키
 
-  TIMEOUT_MS: 6000,
+  TIMEOUT_MS: 12000,
 
   ENDPOINTS: {
     // 식약처_의약품 제품 허가정보 (전문·일반의약품 모두)
