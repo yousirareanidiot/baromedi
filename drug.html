@@ -176,7 +176,7 @@
 
     function profileHtml(d, p, hasProfile) {
       if (!hasProfile) {
-        return `<div class="food-card lv-info"><div class="f-icon">👤</div><div><h4>나이·임신 여부를 입력하면 맞춤 주의사항을 보여 드려요</h4><p><a href="check.html#profile">함께 복용 체크</a>에서 내 정보를 입력할 수 있어요. 입력한 정보는 이 브라우저에만 저장돼요.</p></div></div>`;
+        return `<div class="food-card lv-info"><div class="f-icon">👤</div><div><h4>나이·임신 여부를 입력하면 맞춤 주의사항을 보여 드려요</h4><p><a href="check.html#profile">함께 복용 체크</a>에서 내 정보를 입력할 수 있어요. 입력한 정보는 탭을 닫으면 자동으로 지워져요.</p></div></div>`;
       }
       const out = [];
       if (d.profile) {

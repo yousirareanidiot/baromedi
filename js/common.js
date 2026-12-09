@@ -14,8 +14,8 @@
   const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '').replace(/(정|캡슐|밀리그램|밀리그람|mg)$/g, '');
   const param = k => new URLSearchParams(location.search).get(k);
   const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    get(k, d) { try { const v = sessionStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
 
   /* ---------- 레이아웃 ---------- */

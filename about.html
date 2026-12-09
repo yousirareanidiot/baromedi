@@ -58,7 +58,7 @@
         <details class="raw" open><summary>이 정보대로 약을 먹어도 되나요?</summary><div class="raw-body">바로메디는 참고용 정보예요. 같은 약이라도 의사가 환자 상태에 맞춰 복용 시점과 용량을 다르게 정할 수 있어요. 약봉투와 처방전의 지시가 항상 우선이에요.</div></details>
         <details class="raw"><summary>‘위험’ 알림이 나오면 약을 끊어야 하나요?</summary><div class="raw-body">아니요. 의사가 이유가 있어 함께 처방했을 수 있어요. 임의로 끊지 말고 결과 화면을 인쇄해 약사나 의사에게 보여 주세요.</div></details>
         <details class="raw"><summary>제가 먹는 약이 검색되지 않아요.</summary><div class="raw-body">약봉투에 적힌 정확한 제품명이나 성분명(예: 암로디핀)으로 검색해 보세요. 식약처 API가 연결되지 않은 상태에서는 대표 약 15종만 검색돼요.</div></details>
-        <details class="raw"><summary>입력한 나이나 임신 여부는 어디에 저장되나요?</summary><div class="raw-body">서버로 보내지 않고 지금 쓰는 브라우저(localStorage)에만 저장돼요. 브라우저 기록을 지우면 함께 지워져요.</div></details>
+        <details class="raw"><summary>입력한 나이나 임신 여부는 어디에 저장되나요?</summary><div class="raw-body">서버로 보내지 않고 지금 열려 있는 탭(sessionStorage)에만 잠시 보관돼요. 탭이나 브라우저를 닫으면 자동으로 지워져요.</div></details>
       </div>
 
       <div class="notice"><span class="n-icon">⚕️</span><div><strong>면책 안내</strong> — 바로메디는 대학 수업(웹사이트기획및구축) 기말 프로젝트로 만든 서비스이며, 의학적 진단·처방·치료를 대신하지 않아요. 응급 증상이 있으면 즉시 119 또는 가까운 병원에 연락하세요.</div></div>

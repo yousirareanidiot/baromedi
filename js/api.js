@@ -10,10 +10,10 @@
 
   function getKey() {
     if (CFG.API_KEY && CFG.API_KEY.trim()) return CFG.API_KEY.trim();
-    try { return (localStorage.getItem(KEY_STORE) || '').trim(); } catch (e) { return ''; }
+    try { return (sessionStorage.getItem(KEY_STORE) || '').trim(); } catch (e) { return ''; }
   }
   function setKey(k) {
-    try { k ? localStorage.setItem(KEY_STORE, k.trim()) : localStorage.removeItem(KEY_STORE); } catch (e) {}
+    try { k ? sessionStorage.setItem(KEY_STORE, k.trim()) : sessionStorage.removeItem(KEY_STORE); } catch (e) {}
   }
   function hasKey() { return !!getKey(); }
 
