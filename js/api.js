@@ -94,7 +94,7 @@
         const title = a.getAttribute('title');
         if (title && title.trim()) out.push('■ ' + title.trim());
         a.querySelectorAll('PARAGRAPH').forEach(p => {
-          const tx = p.textContent.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          const tx = decodeEntities(decodeEntities(p.textContent)).replace(/<\/?(b|i|u|s|sub|sup|br|p|span|font|strong|em|table|tr|td|th|tbody|thead)\b[^>]*>/gi, ' ').replace(/\s+/g, ' ').trim();
           if (tx) out.push(tx);
         });
       });
@@ -103,6 +103,11 @@
     } catch (e) {
       return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     }
+  }
+
+  /* 식약처 원문에 이중으로 인코딩된 문자(&lt;성인&gt; 등)를 되돌림. 화면 출력 시에는 다시 이스케이프됨 */
+  function decodeEntities(s) {
+    return String(s || '').replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (m, k) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'", nbsp: ' ' }[k]));
   }
 
   function stripHtml(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
