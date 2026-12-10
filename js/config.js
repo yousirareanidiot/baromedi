@@ -10,6 +10,10 @@
 window.BM_CONFIG = {
   API_KEY: '', // 보안: 키를 코드에 넣지 마세요. api-test.html에서 입력하면 이 탭에서만 사용됩니다.
 
+  // 바로메디 전용 Cloudflare Worker (API 키는 Worker의 Secret에만 저장됨)
+  // 비워 두면 api-test.html에서 키를 직접 입력하는 방식으로 동작
+  PROXY_URL: 'https://baromedi-api.dnwatt.workers.dev',
+
   TIMEOUT_MS: 12000,
 
   ENDPOINTS: {

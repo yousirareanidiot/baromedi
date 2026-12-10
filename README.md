@@ -36,6 +36,7 @@ API 키가 없거나 호출이 실패하면 **내장 데이터(대표 약 15종)
 - 복용 약 목록·나이·임신 여부·API 키는 localStorage가 아닌 **sessionStorage**에 보관 (탭을 닫으면 삭제, 서버 전송 없음)
 - 사용자 입력과 API 응답은 화면에 넣기 전에 모두 이스케이프 처리 (`BM.esc`)
 - 인증키는 코드와 커밋 이력에 포함하지 않음
+- 식약처 API는 바로메디 전용 Cloudflare Worker(`worker/baromedi-api.js`)를 거쳐 호출: 키는 Worker의 Secret에만 저장, 바로메디 사이트에서 온 요청과 정해 둔 API 7개만 중계
 
 ## GitHub Pages 배포
 1. GitHub에서 새 저장소 생성 (예: `baromedi`, Public)

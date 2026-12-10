@@ -15,7 +15,8 @@
   function setKey(k) {
     try { k ? sessionStorage.setItem(KEY_STORE, k.trim()) : sessionStorage.removeItem(KEY_STORE); } catch (e) {}
   }
-  function hasKey() { return !!getKey(); }
+  function useProxy() { return !!(CFG.PROXY_URL && CFG.PROXY_URL.trim()); }
+  function hasKey() { return useProxy() || !!getKey(); }
 
   /* 대소문자 무관 필드 읽기: pick(obj, 'ITEM_NAME', 'itemName') */
   function pick(obj, ...names) {
@@ -41,12 +42,19 @@
     return [];
   }
 
-  async function call(url, params = {}) {
-    const key = getKey();
-    if (!key) throw new Error('NO_KEY');
+  /* op: config.ENDPOINTS의 이름 (permitList, easyDrug, durCombo …) */
+  async function call(op, params = {}) {
     const q = new URLSearchParams({ type: 'json', pageNo: '1', numOfRows: '20', ...params });
-    // 인증키는 Decoding 키를 받아 직접 인코딩해서 붙인다 (이중 인코딩 방지)
-    const full = `${url}?serviceKey=${encodeURIComponent(key)}&${q.toString()}`;
+    let full;
+    if (useProxy()) {
+      // 중계 서버(Worker)가 키를 붙여서 식약처로 전달 — 브라우저에는 키가 없음
+      full = `${CFG.PROXY_URL.replace(/\/$/, '')}?op=${encodeURIComponent(op)}&${q.toString()}`;
+    } else {
+      const key = getKey();
+      if (!key) throw new Error('NO_KEY');
+      // 인증키는 Decoding 키를 받아 직접 인코딩해서 붙인다 (이중 인코딩 방지)
+      full = `${CFG.ENDPOINTS[op]}?serviceKey=${encodeURIComponent(key)}&${q.toString()}`;
+    }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), CFG.TIMEOUT_MS);
     let res, text;
@@ -58,7 +66,7 @@
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) throw new Error('HTTP_' + res.status);
+    if (!res.ok) throw new Error(res.status === 403 ? 'PROXY_FORBIDDEN' : 'HTTP_' + res.status);
     const t = text.trim();
     if (t.startsWith('<')) {
       // 인증 오류 등은 XML로 돌아온다
@@ -117,7 +125,7 @@
 
   /* ---- 검색 ---- */
   async function searchPermit(name) {
-    const items = await call(CFG.ENDPOINTS.permitList, { item_name: name, numOfRows: '20' });
+    const items = await call('permitList', { item_name: name, numOfRows: '20' });
     return items.map(it => ({
       id: 'P' + pick(it, 'ITEM_SEQ', 'itemSeq'),
       source: 'api',
@@ -132,7 +140,7 @@
   }
 
   async function searchEasy(name) {
-    const items = await call(CFG.ENDPOINTS.easyDrug, { itemName: name, numOfRows: '20' });
+    const items = await call('easyDrug', { itemName: name, numOfRows: '20' });
     return items.map(it => ({
       id: 'P' + pick(it, 'itemSeq'),
       source: 'api',
@@ -156,7 +164,7 @@
   }
 
   async function getPermitDetail(itemSeq) {
-    const items = await call(CFG.ENDPOINTS.permitDetail, { item_seq: itemSeq, numOfRows: '1' });
+    const items = await call('permitDetail', { item_seq: itemSeq, numOfRows: '1' });
     const it = items[0];
     if (!it) return null;
     return {
@@ -177,13 +185,12 @@
 
   /* ---- DUR ---- */
   async function dur(kind, { itemSeq, itemName } = {}) {
-    const url = CFG.ENDPOINTS[kind];
     const params = {};
     if (itemSeq) params.itemSeq = itemSeq; else if (itemName) params.itemName = itemName;
     // 병용금기는 한 제품에 수백 건이 있을 수 있어 최대 5페이지(500건)까지 이어서 조회
     const items = [];
     for (let page = 1; page <= 5; page++) {
-      const rows = await call(url, { ...params, numOfRows: '100', pageNo: String(page) });
+      const rows = await call(kind, { ...params, numOfRows: '100', pageNo: String(page) });
       items.push(...rows);
       if (rows.length < 100) break;
     }
@@ -204,10 +211,11 @@
     const m = String(e && e.message || e);
     if (m === 'NO_KEY') return 'API 키가 설정되지 않았어요.';
     if (m === 'TIMEOUT') return '응답 시간이 초과됐어요.';
+    if (m === 'PROXY_FORBIDDEN') return '중계 서버가 요청을 거부했어요. Worker의 ORIGIN 주소를 확인하세요.';
     if (m === 'NETWORK_OR_CORS') return '네트워크 또는 브라우저 보안(CORS) 문제로 연결하지 못했어요.';
     if (m.includes('SERVICE_KEY_IS_NOT_REGISTERED')) return '등록되지 않은 키예요. 활용 신청 승인 후 1~2시간 뒤 다시 시도하세요.';
     return m;
   }
 
-  window.BM_API = { getKey, setKey, hasKey, call, searchPermit, searchEasy, getPermitDetail, dur, errorMessage, docToText, pick };
+  window.BM_API = { getKey, setKey, hasKey, useProxy, call, searchPermit, searchEasy, getPermitDetail, dur, errorMessage, docToText, pick };
 })();

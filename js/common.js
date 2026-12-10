@@ -60,7 +60,7 @@
           </div>
         </div>
         <div>
-          <p><span class="api-status ${on ? 'on' : ''}"><span class="dot"></span>${on ? '식약처 공공데이터 실시간 연결 설정됨' : '내장 샘플 데이터 모드'}</span></p>
+          <p><span class="api-status ${on ? 'on' : ''}"><span class="dot"></span>${API.useProxy() ? '식약처 공공데이터 실시간 연결 (중계 서버)' : on ? '식약처 공공데이터 실시간 연결 (키 입력)' : '내장 샘플 데이터 모드'}</span></p>
           <p>데이터 출처: 식품의약품안전처 의약품 제품 허가정보 · 의약품개요정보(e약은요) · 의약품안전사용서비스(DUR) 품목정보 (공공데이터포털)</p>
           <p><a href="about.html">서비스 안내</a> · <a href="api-test.html">API 연결 테스트</a></p>
           <p style="margin:0;opacity:.7">© 2026 바로메디 · 웹사이트기획및구축 기말 프로젝트</p>
